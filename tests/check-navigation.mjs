@@ -1,0 +1,34 @@
+// Navigation unit tests — run: node tests/check-navigation.mjs
+import { parseMehfilId, routeForMehfil, safeBackScreen, restoreFlow, saveFlow, createSubmitGuard }
+  from "../src/app/navigation.ts";
+let fail = 0;
+const eq = (name, got, want) => { const ok = got === want; console.log((ok?"PASS":"FAIL")+" "+name); if(!ok) fail++; };
+eq("path id", parseMehfilId("https://x.example/mehfil/abc123"), "abc123");
+eq("query id", parseMehfilId("https://x.example/?mehfil=abc123"), "abc123");
+eq("hash path id", parseMehfilId("https://x.example/#/mehfil/abc123"), "abc123");
+eq("hash query id", parseMehfilId("https://x.example/#mehfil=abc123"), "abc123");
+eq("landing null", parseMehfilId("https://x.example/"), null);
+eq("garbage null", parseMehfilId("::::"), null);
+eq("complete -> capsule", routeForMehfil(3), "capsule");
+eq("in-progress -> invite", routeForMehfil(2), "invite");
+eq("empty -> role", routeForMehfil(0), "role");
+eq("missing -> link-error", routeForMehfil(null), "link-error");
+eq("back from record (2 layers) -> invite", safeBackScreen("record", 2), "invite");
+eq("back from review (3) -> capsule", safeBackScreen("review", 3), "capsule");
+eq("back from record (0) -> landing", safeBackScreen("record", 0), "landing");
+eq("unknown screen -> landing", safeBackScreen("nope", 1), "landing");
+eq("normal screen kept", safeBackScreen("practice", 1), "practice");
+const store = new Map();
+const storage = { getItem: k => store.get(k) ?? null, setItem: (k,v) => store.set(k,v) };
+saveFlow({screen:"practice",mehfilId:"m1",role:"taali",inviteeName:"Ayesha",isCreator:false}, storage);
+eq("restore role", restoreFlow(storage)?.role, "taali");
+store.set("silsila-flow-v1", "{corrupt");
+eq("corrupt restore null", restoreFlow(storage), null);
+const guard = createSubmitGuard();
+let runs = 0;
+await Promise.all([guard.run("save", async()=>{runs++}), guard.run("save", async()=>{runs++})]);
+eq("duplicate submit runs once", runs, 1);
+await guard.run("save", async()=>{runs++});
+eq("guard releases after settle", runs, 2);
+console.log(fail ? `\n${fail} FAILURES` : "\nALL NAVIGATION CHECKS PASSED");
+process.exit(fail ? 1 : 0);

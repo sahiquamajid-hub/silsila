@@ -1,0 +1,237 @@
+/* Silsila design tokens — Worker 1 first delivery, for Head approval.
+   Brand hexes as briefed; *-text / *-fill are accessible variants (see .md). */
+:root {
+  /* Colour — brand */
+  --indigo: #141b34;   /* night ground */
+  --marigold: #f2a31b; /* sam / now / primary action */
+  --rani: #d6336c;     /* the layer being added (large/UI) */
+  --teal: #0f8b8d;     /* the city answering (large/UI) */
+  --cream: #fff4e0;    /* primary text on indigo */
+
+  /* Colour — accessible variants (AA body text) */
+  --rani-text: #ff7aa8; /* rani text on indigo — 6.96:1 */
+  --teal-text: #4fd1d4; /* teal text on indigo — 9.23:1 */
+  --rani-fill: #b81f57; /* cream text on this — 5.71:1 */
+  --teal-fill: #0b6b6d; /* cream text on this — 5.77:1 */
+  --cream-dim: #c7ceea; /* secondary text on indigo — 10.88:1 */
+  --surface: #1c2447;   /* raised card on indigo */
+  --line: #39406e;      /* hairlines on indigo (decorative) */
+
+  /* Type */
+  --font-display: "Yatra One", "Georgia", serif;
+  --font-body: "DM Sans", system-ui, -apple-system, sans-serif;
+  --text-caption: 0.8125rem;
+  --text-secondary: 0.9375rem;
+  --text-body: 1.0625rem;
+  --text-lead: 1.25rem;
+  --text-title: 1.75rem;
+  --text-hero: 2.5rem;
+  --leading-body: 1.5;
+
+  /* Space */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --screen-pad: 20px;
+  --content-max: 1120px;
+
+  /* Shape & targets */
+  --radius-card: 12px;
+  --radius-pill: 999px;
+  --target-min: 44px;
+  --tap-pad: 64px;
+  --focus-ring: 3px solid var(--marigold);
+
+  /* Motion */
+  --motion-ui: 200ms ease-out;
+  --motion-hit: 180ms ease-out;
+  /* Playhead period derives from tempo: 90 BPM => 666.7ms per matra,
+     5333ms per 8-matra cycle. Set from audio clock at runtime, not CSS. */
+
+  /* Taal ring */
+  --ring-size: min(78vw, 340px);
+  --matra-dot: 14px;
+  --sam-dot: 20px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --text-body: 1.125rem;
+    --screen-pad: 32px;
+    --ring-size: 420px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-ui: 0ms;
+    --motion-hit: 0ms;
+  }
+  /* Playhead steps matra-to-matra; no bloom/pulse; route appears complete. */
+}
+
+/* Silsila UI — Worker 1. Works from 360px; desktop stage/controls split. */
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--indigo); color: var(--cream);
+  font-family: var(--font-body); font-size: var(--text-body); line-height: var(--leading-body);
+}
+.screen { max-width: var(--content-max); margin: 0 auto; padding: 0 var(--screen-pad) var(--space-7); }
+.truck-art-edge {
+  height: 10px; margin: 0 calc(-1 * var(--screen-pad)) var(--space-5);
+  background: repeating-linear-gradient(45deg, var(--marigold) 0 14px, var(--rani) 14px 28px, var(--teal) 28px 42px, var(--indigo) 42px 48px);
+}
+h1, h2.display { font-family: var(--font-display); font-weight: 400; }
+h1 { font-size: var(--text-hero); margin: var(--space-3) 0; }
+h2 { font-size: var(--text-title); margin: var(--space-3) 0; }
+.lead { font-size: var(--text-lead); }
+.hint, .small { color: var(--cream-dim); font-size: var(--text-secondary); }
+.stage-layout { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); }
+.controls { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: var(--space-4); }
+@media (min-width: 1024px) {
+  .stage-layout { flex-direction: row; align-items: flex-start; justify-content: center; }
+  .stage { position: sticky; top: var(--space-5); }
+}
+.btn {
+  min-height: var(--target-min); min-width: var(--target-min);
+  padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill);
+  font: inherit; font-weight: 700; cursor: pointer; border: 2px solid transparent;
+  transition: transform var(--motion-ui);
+}
+.btn--primary { background: var(--marigold); color: var(--indigo); }
+.btn--ghost { background: transparent; color: var(--cream); border-color: var(--cream); }
+.btn--text { background: transparent; color: var(--teal-text); text-decoration: underline; }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+:focus-visible { outline: var(--focus-ring); outline-offset: 2px; }
+.role-card {
+  width: 100%; min-height: 64px; text-align: left; font: inherit; cursor: pointer;
+  background: var(--surface); color: var(--cream);
+  border: 2px solid var(--line); border-radius: var(--radius-card); padding: var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-1);
+}
+.role-card--selected { border-color: var(--rani-text); }
+.role-card--taken { opacity: .65; cursor: not-allowed; }
+.role-card__title { font-size: var(--text-lead); font-weight: 700; }
+.role-card__detail { color: var(--cream-dim); font-size: var(--text-secondary); }
+.role-card__badge { color: var(--rani-text); font-weight: 700; font-size: var(--text-caption); }
+.tap-pads { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; }
+.tap-pad {
+  min-width: 88px; min-height: var(--tap-pad); padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-pill); border: none; cursor: pointer; font: inherit; font-weight: 700;
+  background: var(--rani-fill); color: var(--cream);
+}
+.taal-ring { width: var(--ring-size); height: auto; max-width: 100%; }
+.ring-track { fill: none; stroke: var(--line); stroke-width: 3; }
+.matra { fill: var(--cream); opacity: .55; }
+.matra--sam { fill: var(--marigold); opacity: 1; }
+.matra--khali { fill: none; stroke: var(--cream); stroke-width: 3; opacity: 1; }
+.matra--locked { fill: var(--teal); opacity: 1; }
+.matra--hit { fill: var(--rani); opacity: 1; }
+.matra--cue { stroke: var(--rani-text); stroke-width: 3; }
+.matra--active { stroke: var(--marigold); stroke-width: 4; opacity: 1; }
+.bol-label { fill: var(--cream); font-size: 15px; font-weight: 600; }
+.sam-khali-label { fill: var(--marigold); font-size: 13px; font-weight: 700; }
+.ring-centre { fill: var(--cream); font-size: 18px; font-weight: 700; }
+.route-map { width: min(100%, 560px); height: auto; }
+.route-sea { fill: var(--teal-fill); opacity: .45; }
+.route-coast { fill: none; stroke: var(--teal-text); stroke-width: 2; }
+.route-line { fill: none; stroke: var(--teal); stroke-width: 4; stroke-linecap: round; }
+.route-stop { fill: var(--marigold); }
+.route-stop--active { stroke: var(--cream); stroke-width: 3; }
+.route-area { fill: var(--cream); font-size: 16px; font-weight: 700; }
+.route-player { fill: var(--cream-dim); font-size: 14px; }
+.field { display: flex; flex-direction: column; gap: var(--space-2); }
+.field input, .share-link input {
+  min-height: var(--target-min); font: inherit; padding: var(--space-3);
+  border-radius: var(--radius-card); border: 2px solid var(--line);
+  background: var(--surface); color: var(--cream); width: 100%;
+}
+.chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chip {
+  min-height: var(--target-min); padding: var(--space-2) var(--space-4); font: inherit;
+  border-radius: var(--radius-pill); border: 2px solid var(--teal-text);
+  background: transparent; color: var(--teal-text); cursor: pointer;
+}
+.share-link__row { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.share-link__row input { flex: 1 1 220px; }
+.state-block {
+  border: 2px solid var(--line); border-radius: var(--radius-card);
+  padding: var(--space-5); background: var(--surface);
+}
+.state-block--error { border-color: var(--rani-text); }
+.state-block--success { border-color: var(--teal-text); }
+.capsule-layer {
+  display: flex; justify-content: space-between; gap: var(--space-4);
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--line);
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* v3 visual polish — Karachi night mehfil */
+::selection { background: var(--marigold); color: var(--indigo); }
+@media (hover: hover) {
+  .btn--primary:hover { filter: brightness(1.07); }
+  .role-card:hover:not(:disabled) { border-color: var(--teal-text); }
+  .tap-pad:hover { filter: brightness(1.12); }
+}
+.btn:active, .tap-pad:active { transform: translateY(1px); }
+.screen { animation: screen-in 240ms ease-out; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+h1 { letter-spacing: .01em; }
+.capsule-layer strong { color: var(--marigold); }
+.state-block h2 { font-size: var(--text-lead); }
+@media (prefers-reduced-motion: reduce) { .screen { animation: none; } }
+
+.skip-link {
+  position: absolute; left: var(--space-4); top: -64px; z-index: 10;
+  background: var(--marigold); color: var(--indigo); font-weight: 700;
+  padding: var(--space-3) var(--space-4); border-radius: 0 0 var(--radius-card) var(--radius-card);
+  transition: top var(--motion-ui);
+}
+.skip-link:focus { top: 0; }
+h1:focus, h2:focus { outline: none; } /* programmatic focus target, not interactive */
+
+/* v6 signature polish */
+body {
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 8%, rgba(255,244,224,.5) 50%, transparent 51%),
+    radial-gradient(1px 1px at 82% 14%, rgba(255,244,224,.4) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 64% 4%, rgba(242,163,27,.55) 50%, transparent 51%),
+    radial-gradient(1px 1px at 34% 18%, rgba(255,244,224,.35) 50%, transparent 51%);
+}
+.promise { font-size: var(--text-lead); }
+.promise strong { color: var(--marigold); }
+.story-strip {
+  display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: center;
+  align-items: center; color: var(--teal-text); font-weight: 600;
+  font-size: var(--text-secondary); margin-top: var(--space-3); text-align: center;
+}
+.story-strip__you { color: var(--rani-text); }
+
+/* Long names/areas (incl. Urdu script) wrap instead of breaking 360px layout. */
+h1, h2, p, .capsule-layer, .story-strip { overflow-wrap: anywhere; }
+input { max-width: 100%; }
+
+/* 200% text size: rem type scales with user setting; layout stacks and wraps,
+   nothing is clipped by fixed heights. Breakpoint in em so large text stacks. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.btn, .chip, .tap-pad { white-space: normal; }
+.tap-pad { flex: 1 1 88px; }
+.controls, .stage { min-width: 0; }
+.capsule-layer { flex-wrap: wrap; }
+.capsule-layer > * { min-width: 0; }
+@media (min-width: 64em) {
+  .stage-layout { flex-wrap: wrap; }
+  .controls { flex: 1 1 20rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:active, .tap-pad:active { transform: none; }
+  /* Ring playhead steps matra-to-matra (state, not animation); route stops
+     appear in sequence with no travel animation to disable. */
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.chip[aria-pressed="true"] { background: var(--teal-fill); color: var(--cream); }
+
+.capsule-layer--active { background: rgba(242,163,27,.14); border-radius: var(--radius-card); padding-left: var(--space-3); padding-right: var(--space-3); }

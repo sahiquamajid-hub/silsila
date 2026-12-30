@@ -1,0 +1,6 @@
+/* No font files exist in any worker pack (checked 2026-12-31), so the
+   previous @font-face rules pointing at missing /fonts/*.woff2 were removed
+   instead of shipping broken references. System font stacks in tokens.css
+   render immediately. If Yatra One + DM Sans woff2 subsets (SIL OFL 1.1)
+   are supplied later, restore @font-face with font-display: swap, keep the
+   OFL text with the files, and list them in CREDITS.md. */
