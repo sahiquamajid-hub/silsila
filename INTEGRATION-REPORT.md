@@ -236,3 +236,91 @@ no merge, no direct main.
   Full real-module QA coverage still UNVERIFIED.
 - Local only, joins the other local fixes awaiting user go-ahead for
   branch `silsila-app` push; no merge, no direct main.
+
+## QA real-module batch 3 (2027-01-01 ~20:54 PKT, Head-side, local only)
+
+User go-ahead push (branch `silsila-app` commit 5125664, PR #1 open
+unmerged) is done; this batch is local work after it and needs a fresh
+user go-ahead before any further branch push. No merge, no direct main.
+
+- Six more QA test files swapped from reference double to real modules:
+  `constants-evidence` (data/constants + tihai/coach vocabularies),
+  `data-shapes` (real mock-client runtime objects + ERROR_MESSAGES),
+  `scheduler-evidence` (audio/schedule), `theka-tihai` (audio/clock +
+  audio/tihai), `quantizer` (audio/quantizer), `d23-d26-evidence`
+  (quantizer + data buildEvent + checkTihai + real mehfil keys).
+- Count correction: batch 2 said "16 remain on the double"; by actual
+  import grep, 13 files imported the double before this batch and
+  **7 remain** now: fixtures, fuzz-boundaries, layer-rules,
+  negative-security, privacy-claims, property-invariants, scheduler.
+  12 QA files run on real modules (6 earlier + 6 here).
+- Legitimate real-vs-double differences, noted in each file, locked
+  assertions not weakened: quantize returns null outside the window
+  (no throw) and grid-32 closing sam is kept, storage-clamped to
+  10666 by buildEvent; tihai starts on sam, ninth hit on next sam,
+  spacing fixed at one matra (parametric-spacing case replaced by
+  parametric start-sam); isSam/isKhali are 0-based and wrap for
+  count-in; schedule consumes engine-case sounds (stored lowercase
+  converted by adapter); buildEvent arg order role/sound/raw.
+- Bugs found: none in production code this batch. One test-fixture
+  fix: elder blob needs real EBML magic bytes — validateElderInput
+  correctly rejected a placeholder blob. The stored->engine capitalize
+  mapping in realAdapters.ts is not exported, so constants-evidence
+  verifies the real vocabularies reconcile under that rule; the
+  adapter line itself remains UNVERIFIED.
+- Evidence (Head-side): typecheck PASS; Vitest 25 files **180/180
+  PASS**; node tests **172/172 PASS**; build PASS (main JS 285.04 kB /
+  gzip 89.54 kB, CSS 8.32 kB). Rules preserved: lowercase storage
+  sounds, `taali` exact, elder caps untouched.
+- Still UNVERIFIED: remaining 7 double files, adapter capitalize
+  line, cloud RPC shapes, real phone/camera/latency/sound, live
+  URL/two-device chain, real family/elder proof.
+
+## QA real-module batch 4 (2027-01-01, Head-side, local only)
+
+- Remaining 7 double files all swapped to real modules; no test file
+  imports `tests/support/reference-implementation.ts` any more
+  (grep-clean). The double file itself is left in place, orphaned —
+  snapshot pushes cannot delete it from the repo, and
+  docs/integration-regression-checklist.md gates its deletion.
+  - `privacy-claims` — real mock client stored shapes; injected
+    location/image/audio fields are stripped, never stored.
+  - `layer-rules` — real mock createMehfil/addLayer + normalizeName.
+  - `scheduler` — real thekaInWindow (count-in flag, groove offsets)
+    + buildPlaybackSchedule; fixture sounds converted stored->engine
+    in-test mirroring realAdapters (adapter line still UNVERIFIED).
+  - `property-invariants` — real quantize/buildPlaybackSchedule/
+    thekaInWindow; existing seeded cases rewired, no new fuzz round.
+  - `fixtures` + `tests/fixtures/synthetic-fixtures.ts` — real
+    LayerInput shapes, lowercase stored sounds, integer t_ms;
+    max-events fixture rebuilt as 32 grid points x dha/ge because the
+    data layer rejects duplicate t_ms+sound keys.
+  - `negative-security` — real validateLayerInput + mock + elder
+    constants.
+  - `fuzz-boundaries` — existing boundary cases on real
+    validateElderInput (magic bytes, integer-ms duration) +
+    validateLayerInput; no new fuzz execution (pause respected).
+- **Real bug found and fixed:** `validateText`, `validateEvents` and
+  `validateLayerInput` in `src/data/validation.ts` threw TypeErrors
+  on malformed runtime types (numeric name, null payload, null
+  event) instead of rejecting. Runtime guards added; locked by
+  negative-security/fuzz-boundaries malformed cases.
+- Legitimate differences noted per file, locked assertions kept:
+  missing-role-only adds; same-player by secret hash OR normalized
+  name (different name on same device secret still blocked);
+  createdAt server-assigned and extra top-level fields stripped
+  (event keys exact); duplicate t_ms allowed, duplicate t_ms+sound
+  rejected; theka spacing includes groove microtiming; playback pan
+  re-centres when a layer is added; display safety is React text
+  rendering (no dangerouslySetInnerHTML in src/), not an escape fn.
+- Evidence (Head-side re-run): typecheck PASS; Vitest 25 files
+  **182/182 PASS**; node tests **172/172 PASS**; build PASS (main JS
+  285.16 kB / gzip 89.58 kB, CSS 8.32 kB). Rules preserved: lowercase
+  storage sounds, `taali` exact, elder caps 15s/512 KB, local mode
+  SDK-free, no exact location.
+- Remaining double count: **0 test files** (orphaned support file
+  only). Still UNVERIFIED: adapter capitalize line, cloud RPC
+  shapes, real phone/camera/latency/sound, live URL/two-device
+  chain, real family/elder proof.
+- Local only, ahead of main (batch 3 + batch 4 + validation guard);
+  next push/PR needs user go-ahead. No push/merge/GitHub contact.

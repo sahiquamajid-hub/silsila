@@ -30,6 +30,9 @@ export function normalizeName(name: string): string {
 }
 
 export function validateText(value: string): boolean {
+  // Runtime guard: untrusted/corrupt payloads must reject, never throw
+  // (QA batch 4 real-module swap found TypeErrors on malformed types).
+  if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if ([...trimmed].length < 1 || [...trimmed].length > MAX_NAME_CHARS) {
     return false;
@@ -109,6 +112,9 @@ export function validateEvents(
   const seen = new Set<string>();
   let prevT = -1;
   for (const event of events) {
+    if (!event || typeof event !== "object" || Array.isArray(event)) {
+      return false;
+    }
     if (Object.keys(event).sort().join(",") !== "raw_offset_ms,role,sound,t_ms") {
       return false;
     }
@@ -129,6 +135,9 @@ export function validateEvents(
 }
 
 export function validateLayerInput(input: LayerInput): boolean {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return false;
+  }
   return (
     (ROLES as readonly string[]).includes(input.role) &&
     validateText(input.playerName) &&

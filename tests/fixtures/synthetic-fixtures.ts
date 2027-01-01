@@ -8,25 +8,36 @@
  * are labelled test areas so a fixture can never be mistaken for a
  * real participant, even out of context.
  *
- * Shapes follow the assumed test-facing interface in
- * tests/support/reference-implementation.ts (decision A5); at
- * integration Head swaps in the real shared types and these
- * fixtures are adjusted to match — the cases stay the same.
- * Times are on the half-matra grid at 90 BPM (matra = 666.666…ms),
- * layer = 2 keherwa cycles = 16 matras.
+ * Real-module swap 2027-01-01 (QA batch 4): shapes follow the real
+ * data layer (src/data/types.ts LayerInput + createdAt label);
+ * stored sounds are lowercase, taali exact; t_ms is the stored
+ * integer grid time (rounded half-matra, closing point clamped by
+ * the data layer to 10666 — index 32 here is 10667, past-end).
  */
 
-// INTEGRATION POINT: replace with real shared types/constants.
 import {
   HALF_MATRA_MS,
-  MAX_EVENTS_PER_LAYER,
+  MAX_EVENTS,
   MAX_NAME_CHARS,
-  ROLE_SOUNDS,
-  type Chain,
-  type Layer,
-  type LayerEvent,
+  SOUNDS_BY_ROLE,
   type Role,
-} from '../support/reference-implementation.ts';
+} from '../../src/data/constants.ts';
+import type { LayerEvent, LayerInput } from '../../src/data/types.ts';
+
+export type { LayerEvent, Role };
+
+/** Stored-layer fixture shape: real LayerInput plus label fields the
+ *  data layer itself assigns/strips (createdAt, elder reference). */
+export interface Layer extends LayerInput {
+  createdAt: string;
+  elderVoiceLine?: string | null;
+  [internal: string]: unknown;
+}
+
+export interface Chain {
+  layers: Layer[];
+  isExample?: boolean;
+}
 
 const SYNTHETIC_DATE = '2027-01-01T00:00:00.000Z'; // fixed, deterministic
 
@@ -34,7 +45,7 @@ const SYNTHETIC_DATE = '2027-01-01T00:00:00.000Z'; // fixed, deterministic
 export function gridEvent(role: Role, sound: string, halfMatraIndex: number,
   rawOffsetMs = 0): LayerEvent {
   return {
-    t_ms: halfMatraIndex * HALF_MATRA_MS,
+    t_ms: Math.round(halfMatraIndex * HALF_MATRA_MS),
     role,
     sound,
     raw_offset_ms: rawOffsetMs,
@@ -47,7 +58,7 @@ export function syntheticLayer(overrides: Partial<Layer> = {}): Layer {
     areaLabel: 'Synthetic Test Area A',
     createdAt: SYNTHETIC_DATE,
     role: 'dholak',
-    events: [gridEvent('dholak', 'Dha', 0)],
+    events: [gridEvent('dholak', 'dha', 0)],
     ...overrides,
   };
 }
@@ -58,16 +69,16 @@ export const syntheticDholakLayer: Layer = syntheticLayer({
   playerName: 'Synthetic Player One',
   areaLabel: 'Synthetic Test Area A',
   role: 'dholak',
-  // Dha on sam, Ge, Na, Dha at khali, repeated in cycle 2 (offsets vary).
+  // dha on sam, ge, na, dha at khali, repeated in cycle 2 (offsets vary).
   events: [
-    gridEvent('dholak', 'Dha', 0, 12),
-    gridEvent('dholak', 'Ge', 2, -30),
-    gridEvent('dholak', 'Na', 4, 0),
-    gridEvent('dholak', 'Dha', 8, 45),
-    gridEvent('dholak', 'Dha', 16, -12),
-    gridEvent('dholak', 'Ge', 18, 20),
-    gridEvent('dholak', 'Na', 20, 0),
-    gridEvent('dholak', 'Dha', 24, -45),
+    gridEvent('dholak', 'dha', 0, 12),
+    gridEvent('dholak', 'ge', 2, -30),
+    gridEvent('dholak', 'na', 4, 0),
+    gridEvent('dholak', 'dha', 8, 45),
+    gridEvent('dholak', 'dha', 16, -12),
+    gridEvent('dholak', 'ge', 18, 20),
+    gridEvent('dholak', 'na', 20, 0),
+    gridEvent('dholak', 'dha', 24, -45),
   ],
 });
 
@@ -76,12 +87,12 @@ export const syntheticHarmoniumLayer: Layer = syntheticLayer({
   areaLabel: 'Synthetic Test Area B',
   role: 'harmonium',
   events: [
-    gridEvent('harmonium', 'Sa', 0),
-    gridEvent('harmonium', 'Re', 4),
-    gridEvent('harmonium', 'Ga', 8),
-    gridEvent('harmonium', 'Pa', 12),
-    gridEvent('harmonium', 'Sa', 16),
-    gridEvent('harmonium', 'Ga', 24),
+    gridEvent('harmonium', 'sa', 0),
+    gridEvent('harmonium', 're', 4),
+    gridEvent('harmonium', 'ga', 8),
+    gridEvent('harmonium', 'pa', 12),
+    gridEvent('harmonium', 'sa', 16),
+    gridEvent('harmonium', 'ga', 24),
   ],
 });
 
@@ -114,12 +125,12 @@ export const syntheticEmptyLayer: Layer = syntheticLayer({ events: [] });
 
 /** Exactly one hit, on sam. Valid. */
 export const syntheticOneHitLayer: Layer = syntheticLayer({
-  events: [gridEvent('dholak', 'Dha', 0)],
+  events: [gridEvent('dholak', 'dha', 0)],
 });
 
 /** One hit at the last half-matra of the layer. Valid. */
 export const syntheticLastHitLayer: Layer = syntheticLayer({
-  events: [gridEvent('dholak', 'Na', 31)],
+  events: [gridEvent('dholak', 'na', 31)],
 });
 
 /** Dense: a hit on every half-matra (32 events). Valid. */
@@ -130,37 +141,41 @@ export const syntheticDenseLayer: Layer = syntheticLayer({
 
 /** Duplicate timestamps (two hits, same grid point). Allowed (A7). */
 export const syntheticDuplicateTimestampLayer: Layer = syntheticLayer({
-  events: [gridEvent('dholak', 'Dha', 0), gridEvent('dholak', 'Ge', 0)],
+  events: [gridEvent('dholak', 'dha', 0), gridEvent('dholak', 'ge', 0)],
 });
 
 /** Maximum-size layer at the decided cap (A7). Valid at the cap. */
 export const syntheticMaxEventsLayer: Layer = syntheticLayer({
-  role: 'taali',
-  events: Array.from({ length: MAX_EVENTS_PER_LAYER }, (_, i) =>
-    gridEvent('taali', 'taali', Math.floor(i / 16))),
+  role: 'dholak',
+  events: Array.from({ length: MAX_EVENTS / 2 }, (_, i) => [
+    gridEvent('dholak', 'dha', i),
+    gridEvent('dholak', 'ge', i),
+  ]).flat(),
 });
 
 /** One event over the decided cap. Must be rejected (A7). */
 export const syntheticOverCapLayer: Layer = syntheticLayer({
-  role: 'taali',
-  events: Array.from({ length: MAX_EVENTS_PER_LAYER + 1 }, (_, i) =>
-    gridEvent('taali', 'taali', Math.floor(i / 16))),
+  role: 'dholak',
+  events: [
+    ...syntheticMaxEventsLayer.events,
+    gridEvent('dholak', 'na', 31),
+  ],
 });
 
 /** Unsorted events. Must be rejected, not silently reordered (A7). */
 export const syntheticUnsortedLayer: Layer = syntheticLayer({
-  events: [gridEvent('dholak', 'Ge', 4), gridEvent('dholak', 'Dha', 0)],
+  events: [gridEvent('dholak', 'ge', 4), gridEvent('dholak', 'dha', 0)],
 });
 
 /** Event at/after layer end. Must be rejected (A3). */
 export const syntheticPastEndLayer: Layer = syntheticLayer({
-  events: [gridEvent('dholak', 'Dha', 32)],
+  events: [gridEvent('dholak', 'dha', 32)],
 });
 
 /** Sound that does not belong to the role. Must be rejected. */
 export const syntheticWrongSoundLayer: Layer = syntheticLayer({
   role: 'dholak',
-  events: [gridEvent('dholak', 'Sa', 0)],
+  events: [gridEvent('dholak', 'sa', 0)],
 });
 
 // --- Name / area edge cases (all synthetic) ---------------------------------
@@ -170,14 +185,14 @@ export const syntheticWrongSoundLayer: Layer = syntheticLayer({
 export const syntheticSameNameLayer: Layer = syntheticLayer({
   playerName: '  synthetic   player ONE ',
   role: 'harmonium',
-  events: [gridEvent('harmonium', 'Sa', 0)],
+  events: [gridEvent('harmonium', 'sa', 0)],
 });
 
 /** Different name (same device is fine): consecutive add allowed. */
 export const syntheticDifferentNameLayer: Layer = syntheticLayer({
   playerName: 'Synthetic Player Two',
   role: 'harmonium',
-  events: [gridEvent('harmonium', 'Sa', 0)],
+  events: [gridEvent('harmonium', 'sa', 0)],
 });
 
 /** Name exactly at the decided cap (A6). Valid. */
@@ -222,4 +237,4 @@ export const syntheticElderRefLayer: Layer = syntheticLayer({
 });
 
 /** Every role's allowed sounds, for table-driven checks. */
-export const syntheticRoleSounds = ROLE_SOUNDS;
+export const syntheticRoleSounds = SOUNDS_BY_ROLE;

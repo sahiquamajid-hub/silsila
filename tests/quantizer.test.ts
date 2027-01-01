@@ -1,13 +1,26 @@
 import { describe, expect, it } from 'vitest';
-// INTEGRATION POINT: replace this import with the real quantizer module.
+// Real-module swap 2027-01-01 (batch 3): real quantize from
+// src/audio/quantizer.ts. Legitimate differences from the double,
+// kept explicit: real quantize returns null outside [0, LAYER_MS)
+// instead of throwing (null = not recorded), and a hit late in the
+// last half-matra snaps to grid 32, the closing sam, which is kept
+// (Head ruling) rather than rejected; storage clamps it to 10666 in
+// buildEvent (see d23-d26-evidence). quantizeLayerHit is quantize
+// on time relative to layer sam, i.e. raw minus count-in.
 import {
   COUNT_IN_MS,
   HALF_MATRA_MS,
   LAYER_MS,
   MATRA_MS,
-  quantizeHit,
-  quantizeLayerHit,
-} from './support/reference-implementation.ts';
+  quantize,
+} from '../src/audio/quantizer.ts';
+
+const quantizeHit = (rawMs: number) => {
+  const q = quantize(rawMs);
+  if (!q) throw new Error(`expected in-window hit, got null for ${rawMs}`);
+  return q;
+};
+const quantizeLayerHit = (rawMs: number) => quantize(rawMs - COUNT_IN_MS);
 
 describe('quantizer (90 BPM, nearest half matra)', () => {
   it('derives matra from BPM, not a rounded constant', () => {
@@ -55,16 +68,23 @@ describe('quantizer (90 BPM, nearest half matra)', () => {
       const q = quantizeHit(raw);
       expect(q.t_ms / HALF_MATRA_MS).toBeCloseTo(Math.round(q.t_ms / HALF_MATRA_MS), 6);
       expect(Math.abs(q.raw_offset_ms)).toBeLessThanOrEqual(HALF_MATRA_MS / 2 + 1e-9);
-      expect(quantizeHit(q.t_ms).t_ms).toBeCloseTo(q.t_ms, 6);
+      // Idempotent inside the window; grid 32 (closing sam) is the
+      // boundary itself, outside the half-open recording window.
+      if (q.t_ms < LAYER_MS) {
+        expect(quantizeHit(q.t_ms).t_ms).toBeCloseTo(q.t_ms, 6);
+      } else {
+        expect(q.grid_index).toBe(32);
+        expect(quantize(q.t_ms)).toBeNull();
+      }
       expect(q.t_ms).toBeGreaterThanOrEqual(prevQuantized);
       prevQuantized = q.t_ms;
     }
   });
 
-  it('Q17: invalid times are rejected, never stored', () => {
-    expect(() => quantizeHit(-1)).toThrow();
-    expect(() => quantizeHit(Number.NaN)).toThrow();
-    expect(() => quantizeHit(Number.POSITIVE_INFINITY)).toThrow();
+  it('Q17: invalid times are rejected (null), never stored', () => {
+    expect(quantize(-1)).toBeNull();
+    expect(quantize(Number.NaN)).toBeNull();
+    expect(quantize(Number.POSITIVE_INFINITY)).toBeNull();
   });
 
   it('Q18: deterministic', () => {
@@ -89,12 +109,15 @@ describe('quantizeLayerHit (count-in + 2 cycles)', () => {
     expect(q?.t_ms).toBeCloseTo(9 * MATRA_MS, 6);
   });
 
-  it('Q10/Q11: hits at/after the end, or snapping past it, are rejected (A3)', () => {
+  it('Q10/Q11: hits at/after the end are rejected; last half-matra snaps to closing sam (grid 32, kept)', () => {
     expect(quantizeLayerHit(COUNT_IN_MS + LAYER_MS)).toBeNull();
     expect(quantizeLayerHit(COUNT_IN_MS + LAYER_MS + 5000)).toBeNull();
-    // last half-matra, late enough to snap past the end
-    expect(quantizeLayerHit(COUNT_IN_MS + LAYER_MS - 10)).toBeNull();
-    // last grid point itself is fine
+    // Late in the last half-matra: snaps to grid 32 closing sam,
+    // kept per Head ruling (storage clamps to 10666 in buildEvent).
+    const closing = quantizeLayerHit(COUNT_IN_MS + LAYER_MS - 10);
+    expect(closing?.grid_index).toBe(32);
+    expect(closing?.t_ms).toBeCloseTo(LAYER_MS, 6);
+    // last in-window grid point itself is fine
     expect(quantizeLayerHit(COUNT_IN_MS + LAYER_MS - HALF_MATRA_MS)).not.toBeNull();
   });
 });
