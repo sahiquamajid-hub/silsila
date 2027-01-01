@@ -1,0 +1,28 @@
+{
+  // Silsila — Worker 3 backend artefacts for Head to integrate.
+  // Gen 3 structure per current official docs (checked 2026-12-30):
+  // https://docs.aws.amazon.com/amplify/latest/userguide/deploy-with-ai-agents.html
+  // WARNING: `aws amplifygen3 local init` / `local backend add` rewrite this file
+  // and drop comments and top-level keys such as spa_fallback. Save a copy first
+  // and put spa_fallback back afterwards.
+  // https://docs.aws.amazon.com/amplify/latest/userguide/backend-local-workflow.html
+  // No secrets in this file, ever. Backend secrets go through
+  // `aws amplifygen3 var set NAME --secret --scope BACKEND` (Head/Bjli step).
+  "name": "silsila",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  // Deep links such as /m/<uuid> must serve the SPA.
+  "spa_fallback": "/index.html",
+  "backend": {
+    "auth": {
+      "appName": "Silsila",
+      // No login to play: an auth block replaces the defaults, and
+      // emailAndPassword.enabled=false turns password sign-up/sign-in off.
+      // https://docs.aws.amazon.com/amplify/latest/userguide/backend-auth-config.html
+      "emailAndPassword": { "enabled": false }
+    }
+  }
+}
