@@ -1,155 +1,197 @@
 import { describe, expect, it } from 'vitest';
-// INTEGRATION POINT: replace this import with the real validation module.
-// Decisions A6-A8 are documented in tests/support/reference-implementation.ts
-// and must be confirmed by Head before these are treated as conventions:
-//  A6 name/area backend validation 1-40 chars, no control/bidi; script/HTML
-//     strings stored verbatim as data, escaped at display.
-//  D29 max 64 events (corrected from assumed 512); duplicate timestamps allowed; unsorted rejected.
-//  A8 elder voice backend cap: max 15 seconds / 512 KB, types
-//  audio/webm, audio/mp4, audio/ogg only.
+// Real-module swap 2027-01-01 (QA batch 4): malformed-payload checks
+// run on real validateLayerInput (src/data/validation.ts, the client
+// mirror of the SQL authority), the real mock client, and real elder
+// constants. Legitimate differences from the double:
+// - createdAt is server-assigned, not an input field; extra top-level
+//   fields (incl. elderVoiceLine/hitAudio) are stripped by the
+//   client, never stored — event objects, by contrast, must carry
+//   exactly the four stored keys.
+// - stored sounds are lowercase; duplicate t_ms with different sounds
+//   is allowed, duplicate t_ms+sound is rejected.
+// - rejection is boolean / VALIDATION code, not prose error lists.
+// QA batch 4 found validateLayerInput/validateText/validateEvents
+// THREW TypeErrors on malformed runtime types (null payload, numeric
+// name, null event); guards were added and are locked below.
+import { validateLayerInput } from '../src/data/validation.ts';
+import { createMockSilsilaClient } from '../src/data/mock.ts';
 import {
-  ELDER_VOICE_LIMITS,
-  MAX_EVENTS_PER_LAYER,
-  addLayer,
-  escapeForDisplay,
-  validateLayerPayload,
-} from './support/reference-implementation.ts';
+  ELDER_CONTENT_TYPES,
+  ELDER_MAX_BYTES,
+  ELDER_MAX_DURATION_MS,
+  MAX_EVENTS,
+} from '../src/data/constants.ts';
+import type { LayerInput } from '../src/data/types.ts';
 
-function validPayload() {
+function validPayload(): LayerInput {
   return {
     playerName: 'Ayesha',
     areaLabel: 'Nazimabad',
-    createdAt: '2026-12-30T00:00:00.000Z',
     role: 'dholak',
-    events: [{ t_ms: 0, role: 'dholak', sound: 'Dha', raw_offset_ms: 0 }],
+    events: [{ t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms: 0 }],
   };
 }
 
-describe('malformed layer payloads are rejected', () => {
+const asInput = (v: unknown) => v as LayerInput;
+
+describe('malformed layer payloads are rejected, never throw (real validation)', () => {
   it('non-object payloads', () => {
     for (const bad of [null, undefined, 42, 'layer', [], true]) {
-      expect(validateLayerPayload(bad).length).toBeGreaterThan(0);
+      expect(() => validateLayerInput(asInput(bad))).not.toThrow();
+      expect(validateLayerInput(asInput(bad))).toBe(false);
     }
   });
 
   it('missing fields', () => {
-    for (const field of ['playerName', 'areaLabel', 'createdAt', 'role', 'events']) {
+    for (const field of ['playerName', 'areaLabel', 'role', 'events']) {
       const p: Record<string, unknown> = { ...validPayload() };
       delete p[field];
-      expect(validateLayerPayload(p).join(' ')).toContain(field);
+      expect(validateLayerInput(asInput(p))).toBe(false);
     }
+    // createdAt is not an input field in the real contract.
+    expect(validateLayerInput(validPayload())).toBe(true);
   });
 
   it('wrong types', () => {
-    expect(validateLayerPayload({ ...validPayload(), playerName: 123 }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), areaLabel: null }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), createdAt: 'not a date' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), events: 'Dha' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({
-      ...validPayload(),
-      events: [{ t_ms: '0', role: 'dholak', sound: 'Dha', raw_offset_ms: 0 }],
-    }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({
-      ...validPayload(),
-      events: [{ t_ms: Number.NaN, role: 'dholak', sound: 'Dha', raw_offset_ms: 0 }],
-    }).length).toBeGreaterThan(0);
+    for (const bad of [
+      { ...validPayload(), playerName: 123 },
+      { ...validPayload(), areaLabel: null },
+      { ...validPayload(), events: 'dha' },
+      { ...validPayload(), events: [null] },
+      { ...validPayload(), events: [{ t_ms: '0', role: 'dholak', sound: 'dha', raw_offset_ms: 0 }] },
+      { ...validPayload(), events: [{ t_ms: Number.NaN, role: 'dholak', sound: 'dha', raw_offset_ms: 0 }] },
+      { ...validPayload(), events: [{ t_ms: 0.5, role: 'dholak', sound: 'dha', raw_offset_ms: 0 }] },
+    ]) {
+      expect(() => validateLayerInput(asInput(bad))).not.toThrow();
+      expect(validateLayerInput(asInput(bad))).toBe(false);
+    }
   });
 
   it('unknown role and role-mismatched sound', () => {
-    expect(validateLayerPayload({ ...validPayload(), role: 'tabla' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({
+    expect(validateLayerInput(asInput({ ...validPayload(), role: 'tabla' }))).toBe(false);
+    expect(validateLayerInput({
       ...validPayload(),
-      events: [{ t_ms: 0, role: 'dholak', sound: 'Sa', raw_offset_ms: 0 }],
-    }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({
+      events: [{ t_ms: 0, role: 'dholak', sound: 'sa', raw_offset_ms: 0 }],
+    })).toBe(false);
+    expect(validateLayerInput({
       ...validPayload(),
       events: [{ t_ms: 0, role: 'taali', sound: 'taali', raw_offset_ms: 0 }],
-    }).length).toBeGreaterThan(0);
+    })).toBe(false);
+    // Engine-case stored sound rejected: storage is lowercase.
+    expect(validateLayerInput({
+      ...validPayload(),
+      events: [{ t_ms: 0, role: 'dholak', sound: 'Dha', raw_offset_ms: 0 }],
+    })).toBe(false);
   });
 
-  it('absurd event count is rejected (Head decision A7 cap)', () => {
-    const events = Array.from({ length: MAX_EVENTS_PER_LAYER + 1 }, (_, i) => ({
-      t_ms: Math.min(i, 10000), role: 'dholak', sound: 'Dha', raw_offset_ms: 0,
+  it('absurd event count is rejected (cap 64)', () => {
+    expect(MAX_EVENTS).toBe(64);
+    const events = Array.from({ length: MAX_EVENTS + 1 }, (_, i) => ({
+      t_ms: Math.min(Math.floor(i / 2) * 333, 10333),
+      role: 'dholak' as const,
+      sound: i % 2 ? 'ge' : 'dha',
+      raw_offset_ms: 0,
     }));
-    expect(validateLayerPayload({ ...validPayload(), events }).join(' '))
-      .toContain('too many');
+    expect(validateLayerInput({ ...validPayload(), events })).toBe(false);
   });
 
-  it('duplicate timestamps are allowed, unsorted are rejected (A7)', () => {
-    const dup = {
+  it('duplicate timestamps allowed, duplicate t_ms+sound and unsorted rejected', () => {
+    expect(validateLayerInput({
       ...validPayload(),
       events: [
-        { t_ms: 0, role: 'dholak', sound: 'Dha', raw_offset_ms: 0 },
-        { t_ms: 0, role: 'dholak', sound: 'Ge', raw_offset_ms: 5 },
+        { t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms: 0 },
+        { t_ms: 0, role: 'dholak', sound: 'ge', raw_offset_ms: 5 },
       ],
-    };
-    expect(validateLayerPayload(dup)).toEqual([]);
-    const unsorted = {
+    })).toBe(true);
+    expect(validateLayerInput({
       ...validPayload(),
       events: [
-        { t_ms: 666, role: 'dholak', sound: 'Dha', raw_offset_ms: 0 },
-        { t_ms: 0, role: 'dholak', sound: 'Ge', raw_offset_ms: 0 },
+        { t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms: 0 },
+        { t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms: 5 },
       ],
-    };
-    expect(validateLayerPayload(unsorted).join(' ')).toContain('sorted');
+    })).toBe(false);
+    expect(validateLayerInput({
+      ...validPayload(),
+      events: [
+        { t_ms: 667, role: 'dholak', sound: 'dha', raw_offset_ms: 0 },
+        { t_ms: 0, role: 'dholak', sound: 'ge', raw_offset_ms: 0 },
+      ],
+    })).toBe(false);
   });
 
-  it('addLayer refuses malformed payloads without mutating the chain', () => {
-    const chain = { layers: [] };
-    // Deliberately malformed at runtime, as an untrusted client could send.
-    const result = addLayer(chain, { playerName: 'X' } as never);
+  it('extra event keys rejected; extra top-level fields stripped by client', async () => {
+    expect(validateLayerInput(asInput({
+      ...validPayload(),
+      events: [{ t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms: 0, latitude: 24.9 }],
+    }))).toBe(false);
+    const client = createMockSilsilaClient({
+      storageKey: null, playerSecret: 'negative-a',
+    });
+    const created = await client.createMehfil(asInput({
+      ...validPayload(), hitAudio: 'blob', elderVoiceLine: 'ref-123',
+    }));
+    if (!created.ok) throw new Error('setup failed');
+    expect(JSON.stringify(created)).not.toContain('hitAudio');
+    expect(JSON.stringify(created)).not.toContain('elderVoiceLine');
+  });
+
+  it('mock client refuses malformed payloads without storing anything', async () => {
+    const client = createMockSilsilaClient({
+      storageKey: null, playerSecret: 'negative-b',
+    });
+    const result = await client.createMehfil(asInput({ playerName: 'X' }));
     expect(result.ok).toBe(false);
-    expect(chain.layers).toHaveLength(0);
+    if (!result.ok) expect(result.error).toBe('VALIDATION');
+    const malformed = await client.createMehfil(asInput({
+      ...validPayload(), playerName: 123,
+    }));
+    expect(malformed.ok).toBe(false);
   });
 });
 
-describe('playerName / areaLabel as data, never code (Head decision A6)', () => {
+describe('playerName / areaLabel as data, never code', () => {
   const scripty = '<script>alert(1)</script>';
 
   it('script/HTML strings validate as plain text data', () => {
-    expect(validateLayerPayload({ ...validPayload(), playerName: scripty })).toEqual([]);
-    expect(validateLayerPayload({ ...validPayload(), areaLabel: '<b>Lyari</b>' })).toEqual([]);
+    expect(validateLayerInput({ ...validPayload(), playerName: scripty })).toBe(true);
+    expect(validateLayerInput({ ...validPayload(), areaLabel: '<b>Lyari</b>' })).toBe(true);
   });
 
-  it('display escaping neutralises markup; stored value is untouched', () => {
-    expect(escapeForDisplay(scripty)).toBe('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(escapeForDisplay(`a & "b" 'c'`)).toBe('a &amp; &quot;b&quot; &#39;c&#39;');
-    // Escaping is a display step; the payload itself is not rewritten.
-    const p = { ...validPayload(), playerName: scripty };
-    expect(p.playerName).toBe(scripty);
+  it('stored value is untouched verbatim (display escaping is React text rendering)', async () => {
+    const client = createMockSilsilaClient({
+      storageKey: null, playerSecret: 'negative-c',
+    });
+    const created = await client.createMehfil({
+      ...validPayload(), playerName: scripty,
+    });
+    if (!created.ok) throw new Error('setup failed');
+    expect(created.layers[0].playerName).toBe(scripty);
   });
 
-  it('spaces-only and over-long names/areas are rejected (A6)', () => {
-    expect(validateLayerPayload({ ...validPayload(), playerName: '   ' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), areaLabel: '  ' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), playerName: 'x'.repeat(81) }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), areaLabel: 'x'.repeat(41) }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), playerName: 'x'.repeat(40) })).toEqual([]);
-  });
-});
-
-describe('name/area character rules (A6 backend validation)', () => {
-  it('control and bidi characters are rejected', () => {
-    expect(validateLayerPayload({ ...validPayload(), playerName: 'A\u0007B' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), areaLabel: 'X\u202EY' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), playerName: 'A'.repeat(40) })).toEqual([]);
-    expect(validateLayerPayload({ ...validPayload(), playerName: 'A'.repeat(41) }).length).toBeGreaterThan(0);
+  it('spaces-only and over-long names/areas are rejected (1-40)', () => {
+    expect(validateLayerInput({ ...validPayload(), playerName: '   ' })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), areaLabel: '  ' })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), playerName: 'x'.repeat(81) })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), areaLabel: 'x'.repeat(41) })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), playerName: 'x'.repeat(40) })).toBe(true);
   });
 });
 
-describe('elder voice line audio field', () => {
-  it('no audio field other than elderVoiceLine is accepted', () => {
-    expect(validateLayerPayload({ ...validPayload(), hitAudio: 'blob' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), audioFile: 'x' }).length).toBeGreaterThan(0);
-    expect(validateLayerPayload({ ...validPayload(), elderVoiceLine: 'ref-123' })).toEqual([]);
-    expect(validateLayerPayload({ ...validPayload(), elderVoiceLine: null })).toEqual([]);
-    expect(validateLayerPayload({ ...validPayload(), elderVoiceLine: 42 }).length).toBeGreaterThan(0);
+describe('name/area character rules (backend validation mirror)', () => {
+  it('control, bidi and BOM characters are rejected', () => {
+    expect(validateLayerInput({ ...validPayload(), playerName: 'A\u0007B' })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), areaLabel: 'X\u202EY' })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), playerName: 'A\uFEFFB' })).toBe(false);
+    expect(validateLayerInput({ ...validPayload(), playerName: 'A'.repeat(40) })).toBe(true);
+    expect(validateLayerInput({ ...validPayload(), playerName: 'A'.repeat(41) })).toBe(false);
   });
+});
 
-  it('elder limits are the backend cap: 15 seconds, 512 KB, 3 types (A8)', () => {
-    expect(ELDER_VOICE_LIMITS.maxDurationSec).toBe(15);
-    expect(ELDER_VOICE_LIMITS.maxBytes).toBe(512 * 1024);
-    expect(ELDER_VOICE_LIMITS.allowedTypes)
+describe('elder voice line caps (locked)', () => {
+  it('elder limits are the backend cap: 15 seconds, 512 KB, 3 types', () => {
+    expect(ELDER_MAX_DURATION_MS).toBe(15_000);
+    expect(ELDER_MAX_BYTES).toBe(512 * 1024);
+    expect([...ELDER_CONTENT_TYPES])
       .toEqual(['audio/webm', 'audio/mp4', 'audio/ogg']);
   });
 });

@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
-// Integration: audio/schedule.ts buildPlaybackSchedule via
-// real-adapter. D33 evidence Head-supplied; real run UNVERIFIED.
-import { buildPlaybackSchedule, LAYER_MS } from './support/reference-implementation.ts';
+// Real-module swap 2027-01-01 (batch 3): buildPlaybackSchedule and
+// LAYER_MS from the real audio modules. Event sounds here are engine
+// case (Dha/Ge/taali) because the schedule consumes adapter-converted
+// events; stored sounds stay lowercase (see constants-evidence).
+import { buildPlaybackSchedule } from '../src/audio/schedule.ts';
+import { LAYER_MS } from '../src/audio/quantizer.ts';
+import type { Role, Sound } from '../src/input/types.ts';
 
-const ev = (t_ms: number, raw_offset_ms = 0, sound = 'dha', role = 'dholak') =>
+const ev = (t_ms: number, raw_offset_ms = 0, sound: Sound = 'Dha', role: Role = 'dholak') =>
   ({ t_ms, role, sound, raw_offset_ms });
 
-describe('buildPlaybackSchedule (D33 evidence)', () => {
+describe('buildPlaybackSchedule (real module)', () => {
   it('ScheduledHit carries all evidenced fields', () => {
     const [hit] = buildPlaybackSchedule([{ events: [ev(0)] }], 1000);
     expect(Object.keys(hit).sort()).toEqual(
@@ -35,7 +39,7 @@ describe('buildPlaybackSchedule (D33 evidence)', () => {
     expect(hits.map((h) => h.pan)).toEqual([-0.35, 0, 0.35]);
   });
   it('human timing default applies half raw offset; grid ignores it', () => {
-    const layers = [{ events: [ev(1000, 140), ev(1000, -120, 'ge')] }];
+    const layers = [{ events: [ev(1000, 140), ev(1000, -120, 'Ge')] }];
     const human = buildPlaybackSchedule(layers, 5000);
     expect(human.map((h) => h.atMs)).toEqual([5940, 6070]);
     const grid = buildPlaybackSchedule(layers, 5000, 1, 'grid');
