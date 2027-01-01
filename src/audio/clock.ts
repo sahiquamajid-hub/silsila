@@ -20,10 +20,13 @@ export const THEKA: readonly ThekaBol[] = [
 ];
 
 export function isSam(matraIndexInCycle: number): boolean {
-  return matraIndexInCycle % MATRAS_PER_CYCLE === 0;
+  // Wrap like thekaVelocity/thekaOffsetMs below, so negative indices
+  // (count-in matras before sam) agree with the groove lookups:
+  // isKhali(-4) must match thekaVelocity(-4) === khali velocity.
+  return ((matraIndexInCycle % MATRAS_PER_CYCLE) + MATRAS_PER_CYCLE) % MATRAS_PER_CYCLE === 0;
 }
 export function isKhali(matraIndexInCycle: number): boolean {
-  return matraIndexInCycle % MATRAS_PER_CYCLE === 4;
+  return ((matraIndexInCycle % MATRAS_PER_CYCLE) + MATRAS_PER_CYCLE) % MATRAS_PER_CYCLE === 4;
 }
 
 /**

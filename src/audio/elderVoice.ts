@@ -4,14 +4,11 @@
 // are other owners' boundaries. Privacy: voice is a deliberate user
 // action, never auto-recorded, deletable/replaceable by the creator.
 
-export const ELDER_MAX_DURATION_SEC = 20;
-export const ELDER_MAX_SIZE_BYTES = 5 * 1024 * 1024;
+export const ELDER_MAX_DURATION_SEC = 15;
+export const ELDER_MAX_SIZE_BYTES = 512 * 1024;
 export const ELDER_ACCEPTED_MIME: readonly string[] = [
   "audio/webm",
   "audio/mp4",
-  "audio/mpeg",
-  "audio/wav",
-  "audio/x-wav",
   "audio/ogg",
 ];
 

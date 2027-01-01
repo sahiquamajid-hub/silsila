@@ -19,14 +19,38 @@ export interface TaalRingProps {
  * Sam (matra 1) is marigold and largest; khali (matra 5) is a hollow ring.
  * Colour is never the only signal — bols are labelled and sam/khali are named.
  */
-export function TaalRing({
-  activeMatra = -1,
-  cueMatras = [],
-  lockedMatras = [],
-  hitMatras = [],
-  centreLabel,
-  ariaLabel = "Taal ring: 8 matras, sam on 1, khali on 5",
-}: TaalRingProps) {
+/** Valid matra indices only — a stale/NaN highlight must never stick. */
+export function normalizeMatras(matras: number[] | undefined): number[] {
+  if (!Array.isArray(matras)) return [];
+  return [...new Set(matras.filter((m) => Number.isInteger(m) && m >= 0 && m < 8))];
+}
+
+/**
+ * Centre labels longer than ~16 chars condense with an ellipsis so they
+ * stay inside the ring instead of spilling over the matra dots. The full
+ * label stays available in the SVG <title>.
+ */
+export const CENTRE_LABEL_MAX = 16;
+export function condenseCentreLabel(label: string | undefined): string | undefined {
+  if (typeof label !== "string") return undefined;
+  const text = label.trim();
+  if (!text) return undefined;
+  if (text.length <= CENTRE_LABEL_MAX) return text;
+  return `${text.slice(0, CENTRE_LABEL_MAX - 1).trimEnd()}…`;
+}
+
+export function normalizeActiveMatra(activeMatra: number | undefined): number {
+  return typeof activeMatra === "number" && Number.isInteger(activeMatra) && activeMatra >= 0 && activeMatra < 8
+    ? activeMatra
+    : -1;
+}
+
+export function TaalRing(props: TaalRingProps) {
+  const activeMatra = normalizeActiveMatra(props.activeMatra);
+  const cueMatras = normalizeMatras(props.cueMatras);
+  const lockedMatras = normalizeMatras(props.lockedMatras);
+  const hitMatras = normalizeMatras(props.hitMatras);
+  const { centreLabel, ariaLabel = "Taal ring: 8 matras, sam on 1, khali on 5" } = props;
   const cx = 140;
   const cy = 140;
   const r = 104;
@@ -66,9 +90,10 @@ export function TaalRing({
           </g>
         );
       })}
-      {centreLabel && (
+      {condenseCentreLabel(centreLabel) && (
         <text x={cx} y={cy + 6} textAnchor="middle" className="ring-centre">
-          {centreLabel}
+          <title>{centreLabel}</title>
+          {condenseCentreLabel(centreLabel)}
         </text>
       )}
     </svg>

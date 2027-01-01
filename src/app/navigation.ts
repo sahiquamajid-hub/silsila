@@ -54,6 +54,16 @@ export function safeBackScreen(screen: string, layerCount: number): FlowScreen {
   if (screen === "record" || screen === "review" || screen === "elder" || screen === "tihai") {
     return layerCount >= 3 ? "capsule" : layerCount > 0 ? "invite" : "landing";
   }
+  // Error/recovery screens need live context (pending take, deep-link id)
+  // that a refresh/back-restore does not have — restoring them bare left
+  // retry buttons with nothing to retry (dead recovery button). Land on a
+  // screen that works with only the mehfil loaded instead.
+  if (screen === "save-error" || screen === "elder-error" || screen === "load-timeout") {
+    return layerCount >= 3 ? "capsule" : layerCount > 0 ? "invite" : "landing";
+  }
+  if (screen === "delete-error") {
+    return layerCount >= 3 ? "capsule" : layerCount > 0 ? "share" : "landing";
+  }
   if (screen === "loading") return "landing";
   return screen as FlowScreen;
 }

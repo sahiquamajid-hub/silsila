@@ -103,6 +103,10 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
   const [loadError, setLoadError] = useState<{ title: string; body: string } | null>(null);
   const [offline, setOffline] = useState(typeof navigator !== "undefined" && !navigator.onLine);
   const deepLinkId = useRef<string | null>(null);
+  // What "Try again" on load-timeout retries: a deep-link id or the example.
+  // (Example-load failures previously left deepLinkId null, so the retry
+  // button did nothing — dead recovery button.)
+  const loadRetryId = useRef<string | null>(null);
   const tapEvents = useRef<LayerEvent[]>([]);
   const recordStartedAt = useRef<number | null>(null);
 
@@ -151,6 +155,16 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [mehfil.layers.length]);
+
+  // Highlights never stick across screens: route-stop highlight only lives
+  // on the capsule, playhead/hit highlights only in practice/record.
+  useEffect(() => {
+    if (screen !== "capsule") setActiveStop(-1);
+    if (screen !== "practice" && screen !== "record") {
+      setActiveMatra(0);
+      setHitMatras([]);
+    }
+  }, [screen]);
 
   // A11y: focus lands on the new screen heading on every screen change.
   useEffect(() => {
@@ -208,6 +222,7 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
   }, [screen]);
 
   const loadDeepLink = async (id: string) => {
+    loadRetryId.current = id;
     setScreen("loading");
     try {
       const loaded = sanitizeMehfil(await withTimeout(adapters.data.loadMehfil(id), 8000));
@@ -245,6 +260,7 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
     });
 
   const openExample = async () => {
+    loadRetryId.current = "example";
     let loaded: Mehfil | null;
     try {
       loaded = sanitizeMehfil(await withTimeout(adapters.data.loadMehfil("example"), 8000));
@@ -491,7 +507,13 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
         <CapsuleScreen
           mehfil={mehfil}
           activeStop={activeStop}
-          onReplay={() => playOnce(() => adapters.audio.playRoute(mehfil, setActiveStop))}
+          onReplay={() => playOnce(async () => {
+            try {
+              await adapters.audio.playRoute(mehfil, setActiveStop);
+            } finally {
+              setActiveStop(-1); // highlight clears when playback ends/errors
+            }
+          })}
           onShare={() => setScreen("share")}
           onDelete={isCreator ? deleteMehfil : undefined}
           onRetryTihai={() => setScreen("tihai")}
@@ -504,9 +526,14 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
           title="Your layer didn't save yet"
           body="Don't worry — your take is safe on this device. Check your connection and try again; retrying won't add it twice."
           retryLabel="Try saving again"
-          onRetry={() => pending && void guard.current.run("save-layer", async () => {
-            try { await attemptSave(pending); } catch { setScreen("save-error"); }
-          })}
+          onRetry={() => {
+            // No pending take (e.g. restored state): never a dead button —
+            // send the player back to their take instead of doing nothing.
+            if (!pending) { setScreen("review"); return; }
+            void guard.current.run("save-layer", async () => {
+              try { await attemptSave(pending); } catch { setScreen("save-error"); }
+            });
+          }}
           backLabel="Back to my take"
           onBack={() => setScreen("review")}
         />
@@ -539,7 +566,7 @@ function AppInner({ adapters = mockAdapters }: { adapters?: SilsilaAdapters }) {
           kind="timeout"
           title={loadError?.title}
           body={loadError?.body}
-          onRetry={() => deepLinkId.current && void loadDeepLink(deepLinkId.current)}
+          onRetry={() => void loadDeepLink(loadRetryId.current ?? deepLinkId.current ?? "example")}
           onStartOwn={startOwn}
         />
       );

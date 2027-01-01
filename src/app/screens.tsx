@@ -324,7 +324,7 @@ export function ReviewScreen({
             <>
               <div className="field">
                 <label htmlFor="player-name">Your name</label>
-                <input id="player-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+                <input id="player-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" dir="auto" maxLength={40} />
               </div>
               <div className="field">
                 <label htmlFor="player-area">Your area</label>
@@ -454,9 +454,11 @@ export function TihaiScreen({
         </div>
         <div className="controls">
           <h2>Finish it together</h2>
-          {mehfil && mehfil.layers.length === 3 && (
+          {mehfil && mehfil.layers.length >= 3 && (
             <p className="lead">
-              {mehfil.layers.map((l) => `${l.playerName} · ${l.areaLabel}`).join("  →  ")}
+              {mehfil.layers.slice(0, 3).map((l, i) => (
+                <span key={l.role}>{i > 0 ? "  →  " : ""}<bdi>{l.playerName}</bdi> · <bdi>{l.areaLabel}</bdi></span>
+              ))}
               <br />Three layers. One city. You completed it.
             </p>
           )}
@@ -482,17 +484,30 @@ export function RecoveryScreen({
   title: string;
   body: string;
   retryLabel: string;
-  onRetry: () => void;
+  onRetry: () => void | Promise<void>;
   onBack: () => void;
   backLabel: string;
 }) {
+  // A retry already in flight disables the button visibly instead of
+  // silently swallowing taps (which read as a dead recovery button).
+  const [retrying, setRetrying] = useState(false);
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    void Promise.resolve()
+      .then(onRetry)
+      .catch(() => { /* App routes failures back to a recovery screen */ })
+      .finally(() => setRetrying(false));
+  };
   return (
     <Shell>
       <div className="controls">
         <StateBlock kind="error" title={title}>
           {body}
         </StateBlock>
-        <PrimaryButton onClick={onRetry}>{retryLabel}</PrimaryButton>
+        <PrimaryButton onClick={retry} disabled={retrying} aria-busy={retrying}>
+          {retrying ? "Trying again…" : retryLabel}
+        </PrimaryButton>
         <GhostButton onClick={onBack}>{backLabel}</GhostButton>
       </div>
     </Shell>

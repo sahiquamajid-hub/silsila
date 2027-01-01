@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
-// Integration: audio/quantizer.ts via real-adapter. Internal maths
-// only; no public score/grade wording may be built on this.
+// Real module (swapped from reference double 2027-01-01, Head-verified).
+// Internal maths only; no public score/grade wording may be built on this.
+// Real LayerEvent sounds are capitalised ('Dha'), so the fixture event
+// below uses that shape; assertions are unchanged from the double suite.
+// Note: loopPositionMs(10666) returned 10665.999…998 on the real module
+// (double-mod float error) — fixed in quantizer.ts 2027-01-01.
 import {
   isValidStoredTime, LAYER_MS, layerTimingSummary, loopPositionMs,
   timingBand, timingScore,
-} from './support/reference-implementation.ts';
+} from '../src/audio/quantizer.ts';
+import type { LayerEvent } from '../src/input/types.ts';
 
-const ev = (raw_offset_ms: number) =>
-  ({ t_ms: 0, role: 'dholak', sound: 'dha', raw_offset_ms });
+const ev = (raw_offset_ms: number): LayerEvent =>
+  ({ t_ms: 0, role: 'dholak', sound: 'Dha', raw_offset_ms });
 
 describe('timingScore (evidence)', () => {
   it('1 at offset 0, 0 at quarter-matra and beyond, never below 0', () => {

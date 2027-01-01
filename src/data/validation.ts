@@ -39,6 +39,7 @@ export function validateText(value: string): boolean {
     if (
       code < 32 ||
       code === 127 ||
+      code === 0xfeff || // BOM / zero-width no-break space
       (code >= 8234 && code <= 8238) || // bidi overrides
       (code >= 8294 && code <= 8297) // bidi isolates
     ) {
@@ -152,7 +153,10 @@ export async function validateElderInput(
   elder: ElderInput,
   maxBytes: number = ELDER_MAX_BYTES,
 ): Promise<boolean> {
-  if (!(ELDER_CONTENT_TYPES as readonly string[]).includes(elder.contentType)) {
+  // Match the SQL authority: lower(btrim(split_part(type, ';', 1))).
+  // MediaRecorder commonly reports e.g. "audio/webm;codecs=opus".
+  const bareType = elder.contentType.split(";")[0].trim().toLowerCase();
+  if (!(ELDER_CONTENT_TYPES as readonly string[]).includes(bareType)) {
     return false;
   }
   if (elder.audio.size < 1 || elder.audio.size > maxBytes) return false;
@@ -164,5 +168,5 @@ export async function validateElderInput(
     return false;
   }
   const head = new Uint8Array(await elder.audio.slice(0, 12).arrayBuffer());
-  return MAGIC[elder.contentType](head);
+  return MAGIC[bareType](head);
 }

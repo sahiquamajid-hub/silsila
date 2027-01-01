@@ -113,9 +113,11 @@ h2 { font-size: var(--text-title); margin: var(--space-3) 0; }
 .role-card__title { font-size: var(--text-lead); font-weight: 700; }
 .role-card__detail { color: var(--cream-dim); font-size: var(--text-secondary); }
 .role-card__badge { color: var(--rani-text); font-weight: 700; font-size: var(--text-caption); }
-.tap-pads { display: flex; flex-wrap: wrap; gap: var(--space-3); justify-content: center; }
+/* Four harmonium pads stay in ONE row even at 360px (no 3+1 wrap):
+   content is 320px after screen padding, so pads flex to ~71px each. */
+.tap-pads { display: flex; flex-wrap: nowrap; gap: var(--space-3); justify-content: center; }
 .tap-pad {
-  min-width: 88px; min-height: var(--tap-pad); padding: var(--space-4) var(--space-5);
+  min-width: 0; min-height: var(--tap-pad); padding: var(--space-4) var(--space-2);
   border-radius: var(--radius-pill); border: none; cursor: pointer; font: inherit; font-weight: 700;
   background: var(--rani-fill); color: var(--cream);
 }
@@ -216,7 +218,7 @@ input { max-width: 100%; }
    nothing is clipped by fixed heights. Breakpoint in em so large text stacks. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .btn, .chip, .tap-pad { white-space: normal; }
-.tap-pad { flex: 1 1 88px; }
+.tap-pad { flex: 1 1 0; }
 .controls, .stage { min-width: 0; }
 .capsule-layer { flex-wrap: wrap; }
 .capsule-layer > * { min-width: 0; }
@@ -235,3 +237,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .chip[aria-pressed="true"] { background: var(--teal-fill); color: var(--cream); }
 
 .capsule-layer--active { background: rgba(242,163,27,.14); border-radius: var(--radius-card); padding-left: var(--space-3); padding-right: var(--space-3); }
+
+/* v48–v50 reconstruction: long labels wrap/truncate, never overflow 360px. */
+.route-map { max-width: 100%; }
+.capsule-layer span, .role-card__title, .role-card__detail, .lead {
+  overflow-wrap: anywhere; min-width: 0;
+}
+.share-link__row input { min-width: 0; }
+.chip { max-width: 100%; overflow-wrap: anywhere; }

@@ -42,7 +42,11 @@ export function quantize(rawMs: number): Quantized | null {
  * t_ms = LAYER_MS so raw reconstruction stays exact.
  */
 export function loopPositionMs(t_ms: number): number {
-  return ((t_ms % LAYER_MS) + LAYER_MS) % LAYER_MS;
+  // Single-mod form: the double-mod ((t % L) + L) % L perturbed
+  // in-range stored times by float error (10666 -> 10665.999…998).
+  // In-range times and the grid-32 boundary stay exact.
+  const pos = t_ms % LAYER_MS;
+  return pos < 0 ? pos + LAYER_MS : pos;
 }
 
 /** Storage validation Head will mirror server-side: 0 <= t_ms <= LAYER_MS. */

@@ -93,3 +93,146 @@ import-swap remains open work.
 
 Head: branch push + PR per PUSH-MANIFEST.md (no direct main, merge only with
 user permission), user final-product check, AWS activation sprint.
+
+## Post-push integration fix (2026-12-31 ~10:03 PKT, Head hourly check)
+- Worker 2 `ELDER-CAPS-PATCH.md` (shared 09:18 PKT) folded locally:
+  `src/audio/elderVoice.ts` caps now 15s / 512 KB, mime webm/mp4/ogg only,
+  matching data-layer `ELDER_MAX_BYTES`/`ELDER_MAX_DURATION_MS`.
+  Previously 20s / 5 MB / +mpeg/wav — a 16s or >512KB elder line passed audio
+  validation but would fail backend rule.
+- Head re-verified after patch: typecheck PASS, node tests 172/172,
+  Vitest 160/160, build PASS.
+- NOT yet pushed: this fix + this report note differ from branch
+  `silsila-app` commit 0253059 / PR #1. Next branch push needs user go-ahead
+  (Git push category); no merge, no direct main.
+
+## Worker 1 v48–v50 fixes reconstructed Head-side (2026-12-31 ~14:19 PKT)
+
+Worker 1's v50 pack was not in the shared folder (only v47), and was not
+requested as an attachment. The four worker-reported v48–v50 defect classes
+were reconstructed directly in the integrated app from the folded v47 base:
+
+1. **Route-map crash** (`src/ui/RouteMap.tsx`): v47 hard-coded 3 points, so
+   a 4th stop dereferenced `points[i]` undefined and crashed the capsule.
+   Points are now generated for any stop count inside the viewBox; malformed
+   stops are sanitized/defaulted instead of crashing.
+2. **Long-label overflow** (`RouteMap.tsx`, `src/app/screens.tsx`,
+   `src/ui/tokens.css`): 40-char area/player labels centre-anchored near SVG
+   edges spilled off-canvas. Labels now truncate with ellipsis (full text in
+   aria-label + `<title>`), anchor inward at edges; review name input capped
+   at 40 chars like area/invitee; capsule/role/share/chip CSS wraps anywhere.
+3. **Dead recovery button** (`src/app/App.tsx`, `src/app/navigation.ts`,
+   `screens.tsx`): save-error retry no-opped when no pending take existed,
+   and load-timeout retry no-opped after an example-load failure (no
+   deep-link id). Retry now always acts (back to take / retries the actual
+   load target incl. example); error screens no longer restore bare on
+   refresh/back; in-flight retry disables visibly instead of swallowing taps.
+4. **Stuck highlight** (`App.tsx`, `src/app/CapsuleScreen.tsx`,
+   `RouteMap.tsx`, `src/ui/TaalRing.tsx`): route-stop highlight stayed lit
+   after playback ended and across screens; playhead/hit highlights persisted
+   outside practice/record. Highlights now clear on playback end/error and
+   screen change; out-of-range/NaN active indices normalize to none.
+
+Tests: new `tests/worker1-v50-reconstruction.test.ts` (10 tests) covering all
+four classes. Rules preserved: lowercase storage sounds, `taali` exact,
+deferred creation, local mode SDK-free, elder caps 15s/512KB webm/mp4/ogg
+(unchanged, re-checked in `elderVoice.ts`/`data/constants.ts`).
+
+Evidence (run Head-side, 2026-12-31): typecheck PASS; `npm test` 24 files
+**170/170 PASS** (160 prior + 10 new); `npm run test:node` **172/172 PASS**;
+`check-navigation.mjs` and `check-recovery.mjs` ALL PASSED; build PASS —
+main JS 284.74 kB / gzip 89.40 kB, CapsuleScreen 3.73 kB / gzip 1.63 kB,
+CSS 8.32 kB / gzip 2.46 kB.
+
+Still UNVERIFIED: whether these match Worker 1's actual v48–v50 diffs
+(reconstructed from reported defect classes, not the code); real
+phone/360px rendering of long Urdu labels; camera/latency/sound; AWS/live
+chain; QA-on-real-modules. Not pushed — branch push needs user go-ahead;
+no merge, no direct main.
+
+## Recovery-copy follow-up closed (2027-01-01 ~05:03 PKT, Head hourly check)
+- `src/audio/recovery.ts` elder-invalid copy now says 15 seconds / 15 second
+  (was 20), matching elder caps 15s/512 KB. Head re-verified: typecheck PASS,
+  Vitest 170/170 PASS. No new worker pack in shared folders this hour; no new
+  file-accept cards (12 old Worker 3 cards from 2026-12-30 still pending,
+  user need not accept). Local fixes still not pushed — branch push needs
+  user go-ahead; no merge, no direct main.
+
+## Worker 1 behaviour checklist verified/fixed (2027-01-01 ~09:17 PKT, Head-side)
+
+Worker 1's observable-behaviour checklist arrived via the worker
+conversation (v50 still held worker-side, no attachment requested).
+Each item checked against the local integrated app; gaps fixed locally:
+
+1. **360px harmonium pads one row** — WAS BROKEN (88px min-width + wrap =
+   3+1 at 360px). `.tap-pads` now `flex-wrap: nowrap`, `.tap-pad`
+   `flex: 1 1 0; min-width: 0` (`src/ui/tokens.css`): 4 pads ≈71px each
+   in the 320px content width, above the 44px target minimum.
+2. **Urdu capsule rows RTL + tihai route order** — names/areas now wrapped
+   in `<bdi>` in capsule rows/lead (`src/app/CapsuleScreen.tsx`) and the
+   tihai route line (`src/app/screens.tsx`), so Urdu script renders in its
+   own direction without reordering the row; layer/route order preserved.
+3. **Bad payload 4th stop** — reconstruction rendered any stop count;
+   now `sanitizeStops` caps at first 3 (`MAX_ROUTE_STOPS`, `RouteMap.tsx`),
+   capsule/tihai render only first 3 layers, long names truncate with
+   ellipsis inside the map (full text in aria-label/`<title>`). No crash.
+4. **Save-error "Try saving again"** — label was "Back to my take" when the
+   pending take was lost; now always "Try saving again" (`src/app/App.tsx`):
+   lost take → review screen, kept take → retries `attemptSave(pending)`.
+5. **No stop lit after playback** — already correct: `setActiveStop(-1)`
+   in `finally` after `playRoute`, cleared on screen change; now test-locked.
+6. **Ring centre label >~16 chars condenses** — WAS MISSING; new
+   `condenseCentreLabel` (max 16, ellipsis, full text in `<title>`) in
+   `src/ui/TaalRing.tsx`.
+7. **Empty route announcement** — already correct: aria-label exactly
+   "Route: no layers yet"; now test-locked.
+
+Tests: new `tests/worker1-behaviour-checklist.test.ts` (10 tests, incl.
+server-rendered markup checks); one expectation updated in
+`tests/worker1-v50-reconstruction.test.ts` for the first-3-stops rule.
+Evidence (run Head-side, 2027-01-01): typecheck PASS; `npm test` 25 files
+**180/180 PASS** (170 prior + 10 new); `npm run test:node` **172/172 PASS**;
+`check-navigation.mjs` + `check-recovery.mjs` ALL PASSED (check-edge /
+check-routes still reference pack-only files `index-head.html` /
+`preview.html` absent from the integrated app — pre-existing, unchanged);
+build PASS — main JS 285.02 kB / gzip 89.52 kB, CapsuleScreen 3.82 kB /
+gzip 1.65 kB, CSS 8.32 kB / gzip 2.47 kB. Rules re-checked: `taali` exact,
+lowercase storage sounds, elder caps 15s/512 KB in both places.
+
+Still UNVERIFIED: real 360px device rendering, real screen-reader
+announcement, Urdu shaping on device, camera/latency/sound, AWS/live
+chain, QA-on-real-modules, match with Worker 1's actual v50 diff.
+Not pushed — these fixes join the elder-caps / v48–v50 / recovery-copy
+local fixes awaiting user go-ahead for branch `silsila-app` push;
+no merge, no direct main.
+
+## Elder MIME + real-module QA swap (2027-01-01 ~09:20 PKT, Head-side)
+
+- `tests/pan.test.ts` and `tests/elder-validation.test.ts` now import the
+  real app modules (`src/audio/schedule.ts`, `src/data/validation.ts`)
+  instead of the reference double.
+- Real-module run exposed a real bug: elder validation rejected
+  `audio/webm;codecs=opus` (the MIME Chrome MediaRecorder commonly
+  reports) although the server rule accepts it. Client validation now
+  normalizes codec suffix/case to match the server rule, so an elder
+  line recorded on a real Chrome phone is not rejected client-side.
+- Evidence (re-run Head-side after the behaviour-checklist fixes):
+  Vitest 25 files **180/180 PASS**, including elder-validation 5/5 and
+  pan 4/4 on real modules. Remaining QA suite still largely
+  reference-double evidence; full real-module coverage UNVERIFIED.
+- Local only, joins the other local fixes awaiting user go-ahead for
+  branch `silsila-app` push; no merge, no direct main.
+
+## QA real-module batch 2 + BOM fix (2027-01-01 ~14:19 PKT, Head-side)
+
+- Four more QA test files swapped from reference double to real modules:
+  `name-validation`, `events-validation`, `layer-input`,
+  `validate-append`. With pan + elder-validation from the morning,
+  6 QA files now run on real modules; 16 remain on the double.
+- Real-module run exposed a real bug: name/area validation accepted an
+  interior BOM (U+FEFF), against the locked rule. Fixed in
+  `src/data/validation.ts`; test-locked in `name-validation.test.ts`.
+- Evidence (re-run Head-side): Vitest 25 files **180/180 PASS**.
+  Full real-module QA coverage still UNVERIFIED.
+- Local only, joins the other local fixes awaiting user go-ahead for
+  branch `silsila-app` push; no merge, no direct main.

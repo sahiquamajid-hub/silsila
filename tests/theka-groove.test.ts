@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
-// Integration: audio/clock.ts via real-adapter. Internal quality
-// only; exact non-sam/khali groove values UNVERIFIED.
+// Real module (swapped from reference double 2027-01-01, Head-verified).
+// Internal quality only. Real clock.ts names are isSam/isKhali (index
+// based, mod 8); assertions are unchanged from the double suite.
+// Note: isKhali(-4) was false on the real module while
+// thekaVelocity(-4) already wrapped to khali — fixed in clock.ts
+// 2027-01-01 so negative (count-in) indices wrap consistently.
 import {
-  isKhaliIndex, isSamIndex, THEKA, THEKA_GROOVE, thekaOffsetMs, thekaVelocity,
-} from './support/reference-implementation.ts';
+  isKhali, isSam, THEKA, THEKA_GROOVE, thekaOffsetMs, thekaVelocity,
+} from '../src/audio/clock.ts';
 
 describe('theka groove (evidence)', () => {
   it('THEKA is the eight keherwa bols', () => {
@@ -28,18 +32,18 @@ describe('theka groove (evidence)', () => {
       expect(g.offsetMs).toBeLessThanOrEqual(10);
     });
   });
-  it('isSam/isKhali by index mod 8 (double: isSamIndex/isKhaliIndex; adapter bridges matra-based names)', () => {
-    expect(isSamIndex(0)).toBe(true); expect(isSamIndex(8)).toBe(true);
-    expect(isSamIndex(4)).toBe(false);
-    expect(isKhaliIndex(4)).toBe(true); expect(isKhaliIndex(12)).toBe(true);
-    expect(isKhaliIndex(0)).toBe(false);
+  it('isSam/isKhali by index mod 8', () => {
+    expect(isSam(0)).toBe(true); expect(isSam(8)).toBe(true);
+    expect(isSam(4)).toBe(false);
+    expect(isKhali(4)).toBe(true); expect(isKhali(12)).toBe(true);
+    expect(isKhali(0)).toBe(false);
   });
   it('negative and large indices wrap', () => {
     expect(thekaVelocity(-8)).toBe(1.0);
     expect(thekaVelocity(-4)).toBe(0.55);
     expect(thekaOffsetMs(-1)).toBe(thekaOffsetMs(7));
     expect(thekaVelocity(16)).toBe(1.0);
-    expect(isSamIndex(-8)).toBe(true);
-    expect(isKhaliIndex(-4)).toBe(true);
+    expect(isSam(-8)).toBe(true);
+    expect(isKhali(-4)).toBe(true);
   });
 });

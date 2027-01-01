@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-// INTEGRATION POINT: replace with real audio/schedule.ts panForLayer
-// via tests/support/real-adapter.ts. Behaviour Head-stated:
-// layerCount <= 1 -> 0; else linear map -0.35..+0.35.
-import { panForLayer } from './support/reference-implementation.ts';
+// Real module (swapped from reference double 2027-01-01, Head-verified).
+import { panForLayer } from '../src/audio/schedule.ts';
 
 describe('panForLayer (Head-stated behaviour)', () => {
   it('single layer pans centre', () => {

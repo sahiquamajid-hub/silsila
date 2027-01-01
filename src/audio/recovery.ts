@@ -175,8 +175,8 @@ export const RECOVERY_STATES: Readonly<Record<RecoveryStateId, RecoveryState>> =
     preserved: PRESERVED_ALL,
     nextAction: {
       id: "record-again",
-      en: "Record the line again, up to 20 seconds",
-      romanUrdu: "Line dobara record karen, 20 second tak",
+      en: "Record the line again, up to 15 seconds",
+      romanUrdu: "Line dobara record karen, 15 second tak",
     },
     alternative: {
       id: "continue-without-elder",
